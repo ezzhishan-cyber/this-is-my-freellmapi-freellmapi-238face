@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FreeLLMAPI Hub — Providers, Models, Web Search & Claude Code</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Connection & Action Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>FreeLLMAPI Hub</h1>
+          <span id="connection-badge" class="badge badge-muted">Connecting...</span>
+        </div>
+      </div>
+
+      <form id="connection-form" class="connection-bar">
+        <div class="input-group">
+          <label for="base-url-input">Gateway URL</label>
+          <div class="url-row">
+            <input id="base-url-input" type="url" placeholder="http://localhost:3001" autocomplete="off" />
+            <button type="button" class="chip-btn" data-url="http://localhost:3001" title="Docker / Server default">:3001</button>
+            <button type="button" class="chip-btn" data-url="http://127.0.0.1:31415" title="Desktop App default">:31415</button>
+          </div>
+        </div>
+
+        <div class="input-group key-group">
+          <label for="api-key-input">Unified API Key</label>
+          <div class="key-row">
+            <input id="api-key-input" type="password" placeholder="freellmapi-..." autocomplete="off" />
+            <button type="button" id="toggle-key-visibility" class="icon-btn" title="Show/Hide Key">👁</button>
+          </div>
+        </div>
+
+        <button type="submit" id="connect-btn" class="primary-btn">Sync Models</button>
+      </form>
+
+      <div class="topbar-actions">
+        <div id="usage-pill" class="usage-pill" title="Monthly FreeLLMAPI gateway usage">
+          <span class="usage-label">Monthly:</span>
+          <span id="usage-text">—</span>
+        </div>
+        <button type="button" id="open-claude-modal" class="secondary-btn">Claude Code Setup</button>
+      </div>
+    </header>
+
+    <div id="connection-alert" class="connection-alert hidden"></div>
+
+    <!-- Main Two-Column Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: Providers & Models Catalog -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-title-row">
+            <h2>Providers &amp; Models</h2>
+            <span id="catalog-stats" class="muted-small">Loading...</span>
+          </div>
+
+          <input id="model-search" type="search" placeholder="Search 480+ models or providers..." />
+
+          <div class="filter-row">
+            <select id="provider-select" aria-label="Filter by provider">
+              <option value="all">All Providers</option>
+            </select>
+            <select id="sort-select" aria-label="Sort models">
+              <option value="ready-smart">Ready + Smartest</option>
+              <option value="smart">Smartest First</option>
+              <option value="fast">Fastest First</option>
+              <option value="context">Biggest Context</option>
+              <option value="name">A to Z</option>
+            </select>
+          </div>
+
+          <div class="chip-filters">
+            <button type="button" class="filter-chip" data-filter="ready">Ready Only</button>
+            <button type="button" class="filter-chip" data-filter="keyless">Keyless</button>
+            <button type="button" class="filter-chip" data-filter="tools">Tools</button>
+            <button type="button" class="filter-chip" data-filter="vision">Vision</button>
+          </div>
+        </div>
+
+        <div class="router-section">
+          <div class="section-label">Smart Routers</div>
+          <div id="router-list" class="model-list compact"></div>
+        </div>
+
+        <div class="catalog-section">
+          <div class="section-label">
+            <span>Catalog Models</span>
+            <span id="filtered-count" class="muted-small">0</span>
+          </div>
+          <div id="model-list" class="model-list"></div>
+          <button type="button" id="load-more-models" class="load-more-btn hidden">Show More Models</button>
+        </div>
+      </aside>
+
+      <!-- Main Chat Area -->
+      <main class="chat-area">
+        <!-- Selected Model Info & Conversation Bar -->
+        <section class="model-banner">
+          <div class="model-banner-info">
+            <div class="model-title-line">
+              <h2 id="active-model-name">auto</h2>
+              <span id="active-provider-badge" class="badge badge-accent">FreeLLMAPI Router</span>
+              <span id="active-status-badge" class="badge badge-ok">Router</span>
+            </div>
+            <p id="active-model-meta" class="muted-small"></p>
+            <div id="active-model-quirk" class="quirk-banner hidden"></div>
+          </div>
+
+          <div class="conversation-controls">
+            <select id="chat-history-select" aria-label="Switch conversation"></select>
+            <button type="button" id="new-chat-btn" class="secondary-btn">+ New Chat</button>
+            <button type="button" id="clear-chat-btn" class="danger-outline-btn">Delete</button>
+          </div>
+        </section>
+
+        <!-- Controls Panel: Internet Search, Max Tokens, Chat Limit -->
+        <section class="controls-panel">
+          <div class="control-card">
+            <div class="control-header">
+              <label for="web-search-mode">Internet Search</label>
+              <span id="search-engine-badge" class="muted-small">Ready</span>
+            </div>
+            <select id="web-search-mode">
+              <option value="auto">Auto Web Search (Gateway / DuckDuckGo)</option>
+              <option value="google_grounding">Gemini Google Search Grounding</option>
+              <option value="off">Off (Model Knowledge Only)</option>
+            </select>
+          </div>
+
+          <div class="control-card">
+            <div class="control-header">
+              <label for="max-tokens-input">Max Tokens / Reply</label>
+              <span id="max-tokens-cap" class="muted-small">Cap: 16,384</span>
+            </div>
+            <div class="range-num-row">
+              <input id="max-tokens-range" type="range" min="64" max="32768" step="64" value="2048" />
+              <input id="max-tokens-input" type="number" min="64" max="1048576" step="64" value="2048" />
+            </div>
+            <div class="preset-row">
+              <button type="button" class="mini-btn" data-tokens="512">512</button>
+              <button type="button" class="mini-btn" data-tokens="2048">2K</button>
+              <button type="button" class="mini-btn" data-tokens="4096">4K</button>
+              <button type="button" class="mini-btn" data-tokens="8192">8K</button>
+              <button type="button" class="mini-btn" data-tokens="max">Max</button>
+            </div>
+          </div>
+
+          <div class="control-card">
+            <div class="control-header">
+              <label for="chat-limit-input">Chat Message Limit</label>
+              <span id="chat-limit-counter" class="muted-small">0 / 20 msgs</span>
+            </div>
+            <div class="limit-row">
+              <input id="chat-limit-input" type="number" min="2" max="500" step="2" value="20" />
+              <select id="history-window-select" title="Context messages sent per request">
+                <option value="8">Send last 8</option>
+                <option value="16" selected>Send last 16</option>
+                <option value="32">Send last 32</option>
+                <option value="0">Send all</option>
+              </select>
+            </div>
+            <div class="progress-track">
+              <div id="chat-limit-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="control-card">
+            <div class="control-header">
+              <label for="session-token-limit-input">Session Token Limit</label>
+              <span id="session-token-counter" class="muted-small">0 / 50,000</span>
+            </div>
+            <div class="limit-row">
+              <input id="session-token-limit-input" type="number" min="0" step="5000" value="50000" title="0 = Unlimited" />
+              <input id="temperature-input" type="number" min="0" max="2" step="0.1" value="0.7" title="Temperature" />
+            </div>
+            <div class="progress-track">
+              <div id="session-token-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Chat Messages -->
+        <section id="messages-container" class="messages-container">
+          <div class="empty-state" id="empty-state">
+            <h3>Start chatting across all FreeLLMAPI providers</h3>
+            <p>
+              Pick any provider &amp; model on the left (or keep <strong>auto</strong> for smart failover),
+              toggle <strong>Internet Search</strong> for live web citations, and adjust your <strong>Max Tokens</strong>
+              and <strong>Chat Limits</strong> above.
+            </p>
+            <div class="prompt-starters">
+              <button type="button" class="starter-btn" data-prompt="Search the web for the latest open-source LLM releases this week and summarize the top 3.">
+                🌐 Search latest open-source LLMs
+              </button>
+              <button type="button" class="starter-btn" data-prompt="Compare the fastest free coding models available on FreeLLMAPI and suggest a fallback chain.">
+                ⚡ Compare fast free coding models
+              </button>
+              <button type="button" class="starter-btn" data-prompt="Write a concise Node.js script that tests my FreeLLMAPI endpoint and prints response latency.">
+                💻 Write a FreeLLMAPI test script
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Limit Reached Banner -->
+        <div id="limit-banner" class="limit-banner hidden">
+          <span id="limit-banner-text">Chat limit reached.</span>
+          <div class="limit-banner-actions">
+            <button type="button" id="banner-new-chat" class="primary-btn">Start New Chat</button>
+            <button type="button" id="banner-raise-limit" class="secondary-btn">Double Limit</button>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <form id="chat-form" class="composer">
+          <div class="composer-tools">
+            <button type="button" id="toggle-system-prompt" class="mini-btn">System Prompt</button>
+            <button type="button" id="quick-search-btn" class="mini-btn">🌐 Quick Web Search</button>
+            <span id="stream-status" class="muted-small"></span>
+          </div>
+          <textarea
+            id="system-prompt-input"
+            class="system-prompt hidden"
+            rows="2"
+            placeholder="Optional system instructions (e.g., Be concise and cite sources)..."
+          ></textarea>
+          <div class="composer-row">
+            <textarea
+              id="prompt-input"
+              rows="2"
+              placeholder="Ask anything... (Enter to send, Shift+Enter for new line)"
+            ></textarea>
+            <button type="submit" id="send-btn" class="primary-btn send-btn">Send</button>
+            <button type="button" id="stop-btn" class="danger-outline-btn hidden">Stop</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <!-- Claude Code Setup Modal -->
+  <div id="claude-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="claude-modal-title">
+    <div class="modal-backdrop" id="close-claude-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="claude-modal-title">Use FreeLLMAPI with Claude Code</h2>
+          <p class="muted-small">Configured with your current Gateway URL, API Key, and selected model.</p>
+        </div>
+        <button type="button" id="close-claude-modal" class="icon-btn">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="callout-warning">
+          <strong>Important:</strong> Claude Code requires <code>ANTHROPIC_AUTH_TOKEN</code> (never <code>ANTHROPIC_API_KEY</code>),
+          the bare root URL without <code>/v1</code>, and <code>CLAUDE_CODE_AUTO_MODE_SERVER=0</code>.
+        </div>
+
+        <div class="snippet-block">
+          <div class="snippet-header">
+            <span>1. One-Command Official Setup (npx)</span>
+            <button type="button" class="mini-btn copy-target" data-copy="claude-npx-code">Copy</button>
+          </div>
+          <pre id="claude-npx-code"></pre>
+        </div>
+
+        <div class="snippet-block">
+          <div class="snippet-header">
+            <span>2. ~/.claude/settings.json</span>
+            <button type="button" class="mini-btn copy-target" data-copy="claude-settings-code">Copy</button>
+          </div>
+          <pre id="claude-settings-code"></pre>
+        </div>
+
+        <div class="snippet-block">
+          <div class="snippet-header">
+            <span>3. Bash / Zsh (macOS / Linux / WSL)</span>
+            <button type="button" class="mini-btn copy-target" data-copy="claude-bash-code">Copy</button>
+          </div>
+          <pre id="claude-bash-code"></pre>
+        </div>
+
+        <div class="snippet-block">
+          <div class="snippet-header">
+            <span>4. PowerShell (Windows)</span>
+            <button type="button" class="mini-btn copy-target" data-copy="claude-ps-code">Copy</button>
+          </div>
+          <pre id="claude-ps-code"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
